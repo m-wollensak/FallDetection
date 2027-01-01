@@ -8,6 +8,19 @@ uint8_t readReg(uint8_t reg);
 uint8_t writeReg(uint8_t reg,uint8_t val );
 bool BMI270_INIT();
 
+// raw accelerometer values, 2048 LSB/g at +-16g
+struct AccSample
+{
+    int16_t x;
+    int16_t y;
+    int16_t z;
+};
+constexpr float BMI270_LSB_PER_G = 2048.0f;
+
+bool BMI270_START_ACC();            // 50 Hz, +-16g, data ready interrupt on INT1
+bool BMI270_READ_ACC(AccSample& sample);
+bool readBurst(uint8_t reg, uint8_t* data, size_t len);
+
 extern const uint8_t bmi270_config_file[];
 constexpr uint16_t BMI270_CONFIG_SIZE = 8192;
 uint8_t writeBurst(uint8_t reg,const uint8_t* data,size_t len );
@@ -37,6 +50,7 @@ constexpr uint8_t BMI270_INTERNAL_STATUS = 0x21; // R, wait >= 20ms; bits 3...0:
 // 3. Sensor Config (50 Hz, ±16g, ±2000 dps)
 constexpr uint8_t BMI270_PWR_CTRL        = 0x7D; // RW
 constexpr uint8_t BMI270_ACCEN_GYREN     = 0b00000110; // acc_en | gyr_en
+constexpr uint8_t BMI270_ACCEN           = 0b00000100; // acc_en only (we don't use the gyro yet)
 
 
 constexpr uint8_t BMI270_ACC_CONF        = 0x40; // RW 
@@ -55,3 +69,9 @@ constexpr uint8_t BMI270_HPFILT_HPNOISE_NORMBWP_50Hz = 0b11100111; // HP filter=
 // 4. Data Read (burst read 12B from 0x0C)
 constexpr uint8_t BMI270_STATUS          = 0x03; // R,  bit 7: drdy_acc, bit 6: drdy_gyr
 constexpr uint8_t BMI270_DATA_8          = 0x0C; // R,  start of 12B block ACC(X,Y,Z) + GYR(X,Y,Z)
+
+// 5. Data ready interrupt (INT1 is connected to P0.11, see schematics)
+constexpr uint8_t BMI270_INT1_IO_CTRL    = 0x53; // RW
+constexpr uint8_t BMI270_INT1_OUT_HIGH   = 0b00001010; // output_en | active high, push-pull
+constexpr uint8_t BMI270_INT_MAP_DATA    = 0x58; // RW
+constexpr uint8_t BMI270_DRDY_INT1       = 0b00000100; // data ready -> INT1

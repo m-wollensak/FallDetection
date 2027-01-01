@@ -92,3 +92,47 @@ bool BMI270_INIT()
     return true;
 
 }
+
+
+bool readBurst(uint8_t reg, uint8_t* data, size_t len)
+{
+    Wire1.beginTransmission(BMI270_I2C_SLAVE_ADDR);
+    Wire1.write(reg);
+    if (Wire1.endTransmission(false) != 0) return false;
+
+    if (Wire1.requestFrom(BMI270_I2C_SLAVE_ADDR, len) != len) return false;
+    for (size_t i = 0; i < len; i++)
+    {
+        data[i] = Wire1.read();
+    }
+    return true;
+}
+
+
+bool BMI270_START_ACC()
+{
+    if (writeReg(BMI270_ACC_CONF, BMI270_HPFILT_NORMBWP_50HZ) != 0) return false;
+    if (writeReg(BMI270_ACC_RANGE, BMI270_16g) != 0) return false;
+    if (writeReg(BMI270_INT1_IO_CTRL, BMI270_INT1_OUT_HIGH) != 0) return false;
+    if (writeReg(BMI270_INT_MAP_DATA, BMI270_DRDY_INT1) != 0) return false;
+    if (writeReg(BMI270_PWR_CTRL, BMI270_ACCEN) != 0) return false;
+    delay(2);
+
+    // read back, a wrong range would give wrong g values without any error
+    if (readReg(BMI270_ACC_CONF) != BMI270_HPFILT_NORMBWP_50HZ) return false;
+    if (readReg(BMI270_ACC_RANGE) != BMI270_16g) return false;
+    return readReg(BMI270_PWR_CTRL) == BMI270_ACCEN;
+}
+
+
+bool BMI270_READ_ACC(AccSample& sample)
+{
+    // one burst, so that all bytes belong to the same sample
+    uint8_t d[6];
+    if (!readBurst(BMI270_DATA_8, d, sizeof(d))) return false;
+
+    sample.x = (int16_t)(d[0] | (d[1] << 8));
+    sample.y = (int16_t)(d[2] | (d[3] << 8));
+    sample.z = (int16_t)(d[4] | (d[5] << 8));
+    return true;
+}
