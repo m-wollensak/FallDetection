@@ -1,10 +1,22 @@
 #pragma once
 #include <stdint.h>
+#include <stddef.h>
+
+
+
+uint8_t readReg(uint8_t reg);
+uint8_t writeReg(uint8_t reg,uint8_t val );
+bool BMI270_INIT();
+
+extern const uint8_t bmi270_config_file[];
+constexpr uint16_t BMI270_CONFIG_SIZE = 8192;
+uint8_t writeBurst(uint8_t reg,const uint8_t* data,size_t len );
 
 // 1. Bus / Check / Reset
 constexpr uint8_t BMI270_I2C_SLAVE_ADDR  = 0x68; // SDO = GND (Wire1 on Nano 33 BLE Sense Rev2)
 constexpr uint8_t BMI270_CHIP_ID         = 0x00; // R,  expect 0x24
 constexpr uint8_t BMI270_CMD             = 0x7E; // W,  0xB6 = softreset (wait >= 2ms)
+constexpr uint8_t  BMI270_SOFTRESET      = 0xB6;
 
 // 2. Config Load (8 kB array, mandatory after POR/reset)
 constexpr uint8_t BMI270_PWR_CONF        = 0x7C; // RW, write 0x00 (disable adv_power_save, wait >= 450us)
