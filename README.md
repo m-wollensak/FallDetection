@@ -18,19 +18,37 @@ How to download the dataset "SisFall":
 
 #### 1.2 How to prepare the dataset
 
+Download the dataset, unzip it and run our script on it:
+
+```
+pip install -r ml/requirements.txt
+python ml/prepare_sisfall.py --raw <path to SisFall_dataset>
+```
+
+This takes about 30 seconds and creates `train.npz`, `val.npz` and `test.npz` in `ml/data` (about 260 MB, so we don't commit them). The mean and std for the normalization are saved in `meta.json`. The tests can be run with `python -m pytest ml`.
+
+What the script does:
+
 (1) Unit Conversion
-* Convert raw sensor counts into physical units ($g$ for acceleration).
-* Verify expected sample counts per trial and confirm resting acceleration magnitude sits at **~1.0 $g$** (e.g., verified in `F01_SA01_R01.csv` with a ~13.8 $g$ fall peak and `D01_SA01_R01.csv` with ~0.63–2.02 $g$ ADL range) [see an example here](images/example_fall_and_adl.png).
+* The raw files only contain sensor counts, so we convert them to $g$ and °/s. A person standing still should then have around 1 $g$ [see an example here](images/example_fall_and_adl.png).
+* For the gyroscope we use the value from the ITG3200 datasheet (14.375 counts per °/s). The formula in the SisFall readme gives values that are too small, we noticed this when we compared the rotation with the direction of gravity.
+* Watch out: 5 files in the folder `SA15` are named `SE15` by mistake, so we take the subject from the folder name.
 
-(2) Downsampling to 50 Hz (to match Arduino's sensor specifications)
-* Apply a low-pass filter before decimation (`scipy.signal.decimate(..., 4, axis=0, zero_phase=True)`) to reduce 200 Hz recordings to **50 Hz** without aliasing or attenuating brief fall impact spikes.
+(2) Downsampling to 50 Hz
+* SisFall was recorded with 200 Hz, but we run our sensor at 50 Hz. We apply a low-pass filter and then keep every 4th sample.
+* The filter makes the peak of an impact a bit smaller, so thresholds should be chosen with the 50 Hz data.
+* Everything above ±16 $g$ and ±2000 °/s is cut off, because our sensor can't measure more than that.
 
-(3) Subject-Wise Train / Validation / Test Split
-* Group recordings by **subject ID** (`SAxx` / `SExx`) rather than splitting randomly by window or trial. This is important that our model learns fall dynamics rather than individual movement styles (would predict the person then).
-* Hold out a fixed **Test set** (~6–8 subjects) and **Validation set** (~5–6 subjects) using stratified group splitting (`StratifiedGroupKFold`), ensuring fall trials are present in every split and fitting normalization scalers strictly on the training set.
+(3) Train / Validation / Test Split
+* We split by person and not by recording (24 train, 6 validation, 8 test). Otherwise the model could just learn how a certain person moves.
+* The mean and std are only calculated from the training data.
+* One problem is that SE06 is the only older person who did the falls, and SE06 is in our training set. So we can't really say how well the detection works for older people.
 
-(4) Windowing & Hardware Alignment *(#TODO and currently in Progress)*
-* Slice time series into fixed-length overlapping windows after splitting and assign consistent impact labels.
+(4) Windows and Labels
+* We cut the recordings into windows of 128 samples (2.56 s). A new window starts every 32 samples, so they overlap.
+* To find the impact, we look for the second with the most movement and take the highest peak in it. Just taking the highest peak didn't always work, for example when the person was jogging before the fall.
+* A window is a fall (1) if the impact is inside, with at least 0.5 s before and after it. ADL windows are 0, and so are windows from before the fall (at least 1.5 s before the impact).
+* We don't use the other windows of the fall recordings, because they only show a part of the fall or the person already lying on the ground.
 
 
 ### 1.2 Software requirements:
